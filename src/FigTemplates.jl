@@ -87,6 +87,8 @@ end
 Figure1col() = Figure(size = (8.5cm, 8.5cm))
 Figure2col() = Figure(size = (17cm, 8.5cm))
 
+FigureExplore() = Figure(size = (2*17cm, 8.5cm))
+
 function adjust_height!(f; aspect =4/3)
     W  = f.scene.viewport[].widths[1]
     gl = f.layout
@@ -234,4 +236,16 @@ function label_panels!(f; inside = false, order = :row,
     end
     return f
 end
-export Figure1col, Figure2col, compress_whitespace!, share!, adjust_height!, label_panels!
+
+
+function make_inset(pos; w = 0.45, h = 0.45, halign =  0.95, valign = 0.95)
+    inset = Axis(pos;
+        width = Relative(w), height = Relative(h),
+        halign = halign, valign = valign,          # top right (1,1 = flush in corner)
+        tellwidth = false, tellheight = false, # don't affect the layout,
+    )
+    translate!(inset.blockscene, 0, 0, 150)    # draw above the main axis
+    return inset
+end
+
+export Figure1col, Figure2col,FigureExplore, compress_whitespace!, share!, adjust_height!, label_panels!, make_inset

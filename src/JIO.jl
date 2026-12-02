@@ -71,19 +71,29 @@ function save_dict2h5!(file, dict, dictsavename)
 end
 
 
-function extract_frame_data(datakey, frame_data; type = nothing)
+function extract_frame_data(frame_data, framenumber, datakey; type = nothing, particlename="particles")
+
+    colnames = frame_data[particlename*"_colnames"]
+    ind = findfirst(colnames .== datakey)
+
+
 
     if isnothing(type)
-        return frame_data[datakey]
+
+        
+        return frame_data[particlename][string(framenumber)][:,ind]
 
     else
-        return frame_data[datakey][ frame_data["type"].==type ]
+        type_ind = findfirst(colnames .== "type")
+        types = Int.(frame_data[particlename][string(framenumber)][:,type_ind])
+
+        return frame_data[particlename][string(framenumber)][types .== type, ind]
     end
 
 end
 
 
-function collect_over_frames(datakey, file; type = nothing, start=1, stop=nothing, step = 1)
+function collect_over_frames(datakey, file; type = nothing, start=1, stop=nothing, step = 1, particlename="particles")
 
     t = file["integration_info"]["save_tax"]
 
@@ -92,30 +102,30 @@ function collect_over_frames(datakey, file; type = nothing, start=1, stop=nothin
     frame_numbers = collect(range(start = start, step = step, stop = stopr))
     Nt = length(frame_numbers)
 
-    Np = length(extract_frame_data("id", file["frames"]["1"], type=type))
+    Np = length(extract_frame_data(file["frames"], 1, "id"; type = type, particlename=particlename))
 
     #remember: Julia is column major, so for speed do this
     data = zeros(Np,Nt)
 
     for (i, fi) in enumerate(frame_numbers)
 
-        data[:,i] =  extract_frame_data(datakey, file["frames"][string(fi)], type=type)
+        data[:,i] =  extract_frame_data(file["frames"], fi, datakey; type = type, particlename=particlename)
     end
 
     return data
 end
 
-function extract_trajectories_polar(file; type = nothing, start=1, step = 1, stop=nothing)
+function extract_trajectories_polar(file; type = nothing, start=1, step = 1, stop=nothing, particlename="particles")
 
     
 
     stopr = isnothing(stop) ? length(file["integration_info"]["save_tax"]) : stop
 
-    types = extract_frame_data("type", file["frames"][string(start)], type=type)
+    types = Int.(extract_frame_data(file["frames"], start, "type"; type = type, particlename=particlename))
     
     t = file["integration_info"]["save_tax"][start:step:stopr]
 
-    R = extract_frame_data("R", file["frames"][string(start)], type=type)
+    R = extract_frame_data(file["frames"], start, "R"; type = type, particlename=particlename)
 
     x = collect_over_frames("x",file,type=type, start = start, step=step, stop = stopr)
     y = collect_over_frames("y",file,type=type, start = start, step=step, stop = stopr)
