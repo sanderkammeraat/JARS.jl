@@ -98,7 +98,7 @@ function spatial_correlation(bins::Bins, x, y, z,  vx, vy, vz;
     vym = remove_mean ? vy .- mean(vy, dims=1) : vy
     vzm = remove_mean ? vz .- mean(vz, dims=1) : vz
 
-    @showprogress dt = 1 desc="spatial correlation" showspeed=true Threads.@threads for i in 1:Nt
+    @showprogress dt = 10 desc="spatial correlation" showspeed=true Threads.@threads for i in 1:Nt
 
         vrms_2_i = RMS_normalization ? mean( @views vxm[:, i].^2 .+ vym[:, i].^2 .+ vzm[:, i].^2) : 1.
 
@@ -155,7 +155,7 @@ function auto_correlation(t,  vx, vy, vz;
     vym = remove_mean ? vy .- mean(vy, dims=1) : vy
     vzm = remove_mean ? vz .- mean(vz, dims=1) : vz
 
-    @showprogress dt = 1 desc="autocorrelation" showspeed=true Threads.@threads for i in 1:Nt
+    @showprogress dt = 10 desc="autocorrelation" showspeed=true Threads.@threads for i in 1:Nt
 
         vrms_i = RMS_normalization ? sqrt(mean( @views vxm[:, i].^2 .+ vym[:, i].^2 .+ vzm[:, i].^2)) : 1.
 
@@ -192,7 +192,7 @@ function structure_factor(Lx, Ly, x, y)
     NtNp = Np * Nt
 
 
-    @showprogress dt = 1 desc="structure factor" showspeed=true for i in 1:Nt
+    @showprogress dt = 10 desc="structure factor" showspeed=true for i in 1:Nt
 
         #Nqx by Np
         qx_phase_factors = [cis( -qi*xj) for qi in qx, xj in view(x,:,i) ]
@@ -237,7 +237,7 @@ function self_intermediate_scattering_function(qrad, t, x, y; n=10, lagtime_rang
     lagtime_inds = collect(lagtime_range)
 
     Ft = zeros(ComplexF64,length(lagtime))
-    @showprogress dt = 1 desc="self-intermediate scattering function" showspeed=true for it in eachindex(lagtime_inds)
+    @showprogress dt = 10 desc="self-intermediate scattering function" showspeed=true for it in eachindex(lagtime_inds)
 
         i = lagtime_inds[it]
 
@@ -429,7 +429,7 @@ function project_on_eigvecs(eigvecs, xinterior, yinterior)
 
     projs = zeros(Neigvecs, Nt)
 
-    @showprogress dt = 1 desc="Projection on eigvecs" showspeed=true   for i in 1:Nt
+    @showprogress dt = 10 desc="Projection on eigvecs" showspeed=true   for i in 1:Nt
 
         for j in 1:Neigvecs
              projs[j,i] =  project_on_eigvec(eigvecs[:,j], xinterior[:,i], yinterior[:,i])
