@@ -35,7 +35,7 @@ function MSD(t,x,y,z; tavg=true, pavg = true, lagtime_range = 1:length(t))
 
     @Threads.threads for i in eachindex(lagtime_range_inds)
         li = lagtime_range_inds[i]
-        msd[i] = @views mean( (x[:,li:end] .- x[:,1:end-li+1]) .^2 + (y[:,li:end] .- y[:,1:end-li+1]) .^2 .+ (z[:,li:end] .- z[:,1:end-li+1]) .^2 )
+        msd[i] = @views mean( (x[:,li:end] .- x[:,1:end-li+1]) .^2 .+ (y[:,li:end] .- y[:,1:end-li+1]) .^2 .+ (z[:,li:end] .- z[:,1:end-li+1]) .^2 )
 
     end
 
@@ -178,8 +178,8 @@ function structure_factor(Lx, Ly, x, y)
     dqy = 2pi/Ly
     dqrad = sqrt(dqx^2+dqy^2)
 
-    qx = range(start = 0, stop = 2pi/2, step = dqx)
-    qy = range(start = 0, stop = 2pi/2, step = dqy)
+    qx = collect(range(start = 0, stop = 2pi/2, step = dqx))
+    qy = collect(range(start = 0, stop = 2pi/2, step = dqy))
     qrad = linear_bins(2* dqrad, 2pi/2)
 
     Sq = zeros(length(qx), length(qy))
@@ -199,7 +199,7 @@ function structure_factor(Lx, Ly, x, y)
         #Np by Nqy
         qy_phase_factors = [cis( -qj*yi) for yi in view(y,:,i), qj in qy ]
 
-        Sq+= abs2.( mul!(Sqbuffer,qx_phase_factors, qy_phase_factors))./NtNp
+        Sq .+= abs2.( mul!(Sqbuffer,qx_phase_factors, qy_phase_factors))./NtNp
     end
 
     @Threads.threads for bin in eachindex(qrad.centers)

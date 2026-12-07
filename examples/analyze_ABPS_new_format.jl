@@ -14,6 +14,12 @@ path = "/Users/kammeraat/Downloads/sa_raw_data.h5"
 file= JIO.load_file(path)
 
 
+file2 = h5open(path)
+
+
+file2["integration_info"]["save_tax"][:]
+file2["system"]["sizes"][:]
+
 path = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/production/pf_sweep/"
 ap, rp, sp = JIO.auto_analysis_dir(path, "sa_raw_data.h5",support_raw_data_file_name_pattern= "ra_raw_data.h5")
 
