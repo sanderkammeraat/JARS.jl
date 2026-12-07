@@ -8,27 +8,28 @@ using Observables
 
 
     L = raw_data_file["system"]["sizes"][1]
-    frame_numbers = 1:100:length(save_tax)
+    frame_numbers = length(save_tax)-500:1:length(save_tax)
 
     frames = raw_data_file["frames"]
 
     t = Observable(0.)
 
-    x = Observable(frames["1"]["x"]) 
-    y = Observable(frames["1"]["y"]) 
+    x = Observable(JIO.extract_frame_data(frames, 1, "x")) 
+    y = Observable(JIO.extract_frame_data(frames, 1, "y")) 
 
-    vx = Observable(frames["1"]["vx"])
-    vy = Observable(frames["1"]["vy"]) 
+    vx = Observable(JIO.extract_frame_data(frames, 1, "vx")) 
+    vy = Observable(JIO.extract_frame_data(frames, 1, "vy")) 
 
-    px = Observable(frames["1"]["px"])
-    py = Observable(frames["1"]["py"]) 
-    type = frames["1"]["type"]
+    px = Observable(JIO.extract_frame_data(frames, 1, "px")) 
+    py = Observable(JIO.extract_frame_data(frames, 1, "py")) 
+    type = Observable(JIO.extract_frame_data(frames, 1, "type")) 
 
-    R = Observable(frames["1"]["R"]) 
+    R = Observable(JIO.extract_frame_data(frames, 1, "R")) 
     
     #Setup figure
     f = Figure(size=(1000,1000))#Figure(size=(2000,2000));
     ax = Axis(f[1,1], aspect=DataAspect(),title = @lift("t = $(round($t, digits = 1))"), xlabel="x", ylabel="y");
+    Label(f[2,1],save_path, tellwidth=false, halign=:left, word_wrap = true)
 
 
     #disks
@@ -55,33 +56,34 @@ using Observables
 
     display(f)
     save_path = mkpath(save_path)
-    record(f,save_path, frame_numbers; visible=false) do i 
+    record(f,save_path, frame_numbers; visible=false, fps=60, crf=28) do i 
 
-        stri = string(i)
-        t[] = frames[stri]["t"]
+        t[] = save_tax[i]
         #tplot[]=push!(tplot[], frames[stri]["t"] )
 
         
 
-        x[] =   frames[stri]["x"]
-        y[] = frames[stri]["y"]
+        x[] =   JIO.extract_frame_data(frames, i, "x")
+        y[] = JIO.extract_frame_data(frames, i, "y")
 
-        vx[] = frames[stri]["vx"]
-        vy[] = frames[stri]["vy"]
+        vx[] = JIO.extract_frame_data(frames, i, "vx")
+        vy[] = JIO.extract_frame_data(frames, i, "vy")
 
-        px[] = frames[stri]["px"]
-        py[] = frames[stri]["py"]
+        px[] = JIO.extract_frame_data(frames, i, "px")
+        py[] = JIO.extract_frame_data(frames, i, "py")
 
         
     end
     close(raw_data_file)
 end
 
-base_folder = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/exploration/pf_sweep_d2/simdata"
+base_folder = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/production/pf_sweep/simdata"
 
-mp, rp, sp = JIO.auto_movie_dir(base_folder, "sa_raw_data.h5",support_raw_data_file_name_pattern= "ra_raw_data.h5")
+mp, rp, sp = JIO.auto_movie_dir(base_folder, "sa_raw_data.h5", mimic_target_dir_name = "movies_long_slow")
 
 for i in eachindex(mp)
+
+    
     raw_data_file = JIO.load_file(rp[i])
     make_movie(raw_data_file, mp[i])
 end

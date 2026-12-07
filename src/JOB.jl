@@ -11,18 +11,35 @@ using DataFrames
 using Statistics
 using ProgressMeter
 using StaticArrays
+using SpecialFunctions
 #Always return Dict that contain both axes for plotting, so e.g. include a t axis
 
-function MSD(t,x,y,z; tavg=true, pavg = true)
 
-    msd = zeros(length(t))
+function vrms(t, vx, vy, vz)
 
-    @Threads.threads for i in eachindex(msd)
-        msd[i] = @views mean( (x[:,i:end] .- x[:,1:end-i+1]) .^2 + (y[:,i:end] .- y[:,1:end-i+1]) .^2 .+ (z[:,i:end] .- z[:,1:end-i+1]) .^2 )
+    vrms = mean(hypot.(vx, vy, vz),dims=1)[1:end]
+
+    return Dict("t"=>t, "vrms"=>vrms)
+
+end
+
+function MSD(t,x,y,z; tavg=true, pavg = true, lagtime_range = 1:length(t))
+
+
+    lagtime = t[lagtime_range] .-  t[1]
+    msd = zeros(length(lagtime))
+
+    lagtime_range_inds = collect(lagtime_range)
+
+
+
+    @Threads.threads for i in eachindex(lagtime_range_inds)
+        li = lagtime_range_inds[i]
+        msd[i] = @views mean( (x[:,li:end] .- x[:,1:end-li+1]) .^2 + (y[:,li:end] .- y[:,1:end-li+1]) .^2 .+ (z[:,li:end] .- z[:,1:end-li+1]) .^2 )
 
     end
 
-    return Dict("msd" => msd, "lagtime"=> t .- t[1])
+    return Dict("msd" => msd, "lagtime"=> lagtime)
 
 end
 
@@ -60,6 +77,9 @@ function linear_bins(bin_size, bins_extent)
     return Bins(centers, edges, edges2, bin_sizes, length(centers))
 
 end
+
+
+
 
 
 function spatial_correlation(bins::Bins, x, y, z,  vx, vy, vz;
@@ -150,6 +170,96 @@ function auto_correlation(t,  vx, vy, vz;
         Cavg[j] = mean( filter!( e->!isnan(e) ,C[:,j] ) )
     end
     return Dict("lagtime"=>t .-t[1], "C"=> Cavg)
+end
+
+function structure_factor(Lx, Ly, x, y)
+
+    dqx = 2pi/Lx
+    dqy = 2pi/Ly
+    dqrad = sqrt(dqx^2+dqy^2)
+
+    qx = range(start = 0, stop = 2pi/2, step = dqx)
+    qy = range(start = 0, stop = 2pi/2, step = dqy)
+    qrad = linear_bins(2* dqrad, 2pi/2)
+
+    Sq = zeros(length(qx), length(qy))
+    Sqbuffer =  zeros(ComplexF64,length(qx), length(qy))
+    Sqrad = ones(qrad.Nbins)*NaN
+
+    counts = zeros(qrad.Nbins)
+    Np =  size(x,1)
+    Nt =  size(x,2)
+    NtNp = Np * Nt
+
+
+    @showprogress dt = 1 desc="structure factor" showspeed=true for i in 1:Nt
+
+        #Nqx by Np
+        qx_phase_factors = [cis( -qi*xj) for qi in qx, xj in view(x,:,i) ]
+        #Np by Nqy
+        qy_phase_factors = [cis( -qj*yi) for yi in view(y,:,i), qj in qy ]
+
+        Sq+= abs2.( mul!(Sqbuffer,qx_phase_factors, qy_phase_factors))./NtNp
+    end
+
+    @Threads.threads for bin in eachindex(qrad.centers)
+    for (i, qxi) in enumerate(qx)
+
+        for (j, qyj) in enumerate(qy)
+
+                q2 = abs2(qxi) + abs2(qyj)
+
+                if (q2<= qrad.edges2[bin+1] && q2> qrad.edges2[bin])
+                    if isnan(Sqrad[bin])
+                        Sqrad[bin]=0
+                        counts[bin]=0
+                    end
+                    counts[bin]+=1
+                    Sqrad[bin]+=Sq[i,j]
+
+                end
+
+            end
+        end
+    end
+    Sqrad.=Sqrad./counts
+
+    return Dict("qx"=>qx, "qy"=>qy, "qrad"=>qrad.centers[2:end], "Sq" => Sq, "Sqrad" =>Sqrad[2:end])
+
+end
+function self_intermediate_scattering_function(qrad, t, x, y; n=10, lagtime_range = 1:length(t))
+
+    angles = range(start = -pi, stop=pi,length=n+1)[1:end-1]
+    qx = cos.(angles) .* qrad
+    qy = sin.(angles) .* qrad
+
+    lagtime = t[lagtime_range] .- t[1]
+    lagtime_inds = collect(lagtime_range)
+
+    Ft = zeros(ComplexF64,length(lagtime))
+    @showprogress dt = 1 desc="self-intermediate scattering function" showspeed=true for it in eachindex(lagtime_inds)
+
+        i = lagtime_inds[it]
+
+        Nt =  size(x,2) -i+1
+        Np = size(x,1)
+
+        for j in 1:Nt
+
+            for k in 1:Np
+                dxkj = x[k,j+i-1] - x[k,j]
+                dykj = y[k,j+i-1] - y[k,j]
+                for m in 1:n
+                    Ft[it]+=  cis( -qx[m] * dxkj -qy[m]*dykj) 
+                end
+            end
+        end
+        Ft[it]/=  (Np*Nt*n)
+    end
+    Ft = real.(Ft)
+        
+
+    return Dict("qrad"=>qrad, "lagtime"=>lagtime, "Ft"=>Ft)
 end
 
 

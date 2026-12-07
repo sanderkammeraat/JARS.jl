@@ -3,42 +3,124 @@
 
 using JARS
 
-function read_frame(file, path, wanted::Symbol...)
-    info = file[dirname(path) * "_colnames"]
-    names = Symbol.(read(info))
-    isint = read_attribute(info, "integer") .== 1
-    d = file[path]
-    data = isempty(wanted) ? read(d) : nothing    
-    wanted = isempty(wanted) ? Tuple(names) : wanted
-    cols = map(wanted) do name
-        j = findfirst(==(name), names)
-        j === nothing && error("JAMS: column $name not in $path; available: $(join(names, ", "))")
-        c = data === nothing ? d[:, j] : data[:, j]
-        isint[j] ? Int.(c) : c
-    end
-    close(d)
-    if length(cols)==1
-        return cols[1]
-    else
-    return NamedTuple{wanted}(cols)
-    end
+
+file = JIO.load_file("/Users/kammeraat/pf_0.88/simdata/seed_1/sa_raw_data.h5")
+
+
+path = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/exploration/pf_sweep_d2_J0/pf_1.2/simdata/seed_1/sa_raw_data.h5"
+
+path = "/Users/kammeraat/Downloads/sa_raw_data.h5"
+
+file= JIO.load_file(path)
+
+
+path = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/production/pf_sweep/"
+ap, rp, sp = JIO.auto_analysis_dir(path, "sa_raw_data.h5",support_raw_data_file_name_pattern= "ra_raw_data.h5")
+
+#file_rx = JIO.load_file("/Users/kammeraat/pf_0.88/initial_relaxation//seed_1/rx_raw_data.h5")
+
+
+
+t = file["integration_info"]["save_tax"]
+save_tax = file["integration_info"]["save_tax"]
+T = JIO.extract_trajectories_polar(file, type =1 ,start = div(2*length(save_tax),4))
+T.t
+Trx = JIO.extract_trajectories_polar(file_rx, type=1)
+
+vrms = JOB.vrms(T.t, JIO.vel(T)...)
+
+
+
+T.x
+Ls = file["system"]["sizes"]
+Lx = Ls[1]
+Ly = Ls[2]
+
+Sq = JOB.structure_factor(Lx, Ly, T.x, T.y)
+
+lagtime_range = unique(round.(Int64,logrange(1, length(T.t), 100)))
+
+
+Ft = JOB.self_intermediate_scattering_function(2pi/2, T.t, T.x,T.y, lagtime_range = lagtime_range)
+
+
+
+
+
+msd = JOB.MSD(T.t, T.x, T.y,  T.z, lagtime_range =lagtime_range)
+
+msd2 = JOB.MSD(t[1:lagtime_range.step:end], T.x[:,1:lagtime_range.step:end], T.y[:,1:lagtime_range.step:end],  T.z[:,1:lagtime_range.step:end])
+
+msd3 = JOB.MSD(t, T.x, T.y,  T.z)
+
+msd["lagtime"]
+ #,lagtime_range=1:10:length(t))
+
+using GLMakie
+
+
+
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1], xscale=log10, yscale=log10)
+
+    scatterlines!(ax, (msd3["lagtime"]), msd3["msd"])
+
+    scatterlines!(ax, (msd["lagtime"]), msd["msd"])
+
+    #scatterlines!(ax, (msd2["lagtime"]), msd2["msd"])
+    
+
+    display(f)
+
 end
 
-file = JIO.load_file("/Users/kammeraat/pf_0.2/simdata/seed_1/sa_raw_data.h5")
-
-x = JIO.collect_over_frames("x",file)
-
-
-x1 = read_frame(file,"/frames/particles/1",:xuw)
-
-colnames = file["frames"]["particles_colnames"]
-
-findfirst(colnames .== "px")
 
 
 
-x1 = file["frames"]["particles"]["1"][:,1]
-x = JIO.extract_frame_data(file["frames"], 1, "x")
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1], xscale=log10)
+
+    scatterlines!(ax, (Ft["lagtime"]), Ft["Ft"])
+    ylims!(ax, 0, 1.1)
+    xlims!(ax, low=Ft["lagtime"][2], high = Ft["lagtime"][end]*2)
+    display(f)
+
+end
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1])
+
+    scatterlines!(ax, Sq["qrad"], Sq["Sqrad"])
+    display(f)
+
+end
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1])
+
+    heatmap!(ax, Sq["qx"],Sq["qy"],log10.(Sq["Sq"]))
+    display(f)
+
+end
 
 
-file["frames"]["particles"]["1"][:1]
+using GLMakie   
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1])
+
+    scatterlines!(ax, vrms["t"], vrms["vrms"])
+    display(f)
+
+end

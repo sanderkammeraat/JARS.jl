@@ -9,6 +9,7 @@ using DataFrames
 using Statistics
 using ProgressMeter
 using StaticArrays
+using SpecialFunctions
 
 #Convenience export of packages for new users. Discutable practice...
 @reexport using LinearAlgebra
