@@ -23,6 +23,28 @@ function vrms(t, vx, vy, vz)
 
 end
 
+function angular_momentum_2d(t, x, y, vx, vy)
+
+    Np = size(x,1)
+
+    v = hypot.( vx, vy)
+    r = hypot.( x, y)
+
+    L = sum( x .* vy .- y .* vx  , dims = 1)[1:end] ./Np
+
+    Lv = sum( x .* vy ./v .- y .* vx ./v  , dims = 1)[1:end] ./Np
+
+    Lr = sum( x .* vy ./r .- y .* vx ./r  , dims = 1)[1:end] ./Np
+
+    Lrv = sum( x .* vy ./v ./r .- y .* vx ./v ./r , dims = 1)[1:end] ./Np
+
+
+    return Dict("t" => t, "L" => L, "Lv" => Lv, "Lr" => Lr, "Lrv" => Lrv, "Np" =>Np)
+
+end
+
+
+
 function MSD(t,x,y,z; tavg=true, pavg = true, lagtime_range = 1:length(t))
 
 
@@ -178,8 +200,8 @@ function structure_factor(Lx, Ly, x, y)
     dqy = 2pi/Ly
     dqrad = sqrt(dqx^2+dqy^2)
 
-    qx = collect(range(start = 0, stop = 2pi/2, step = dqx))
-    qy = collect(range(start = 0, stop = 2pi/2, step = dqy))
+    qx = collect(range(start = 0, stop = 2pi, step = dqx))
+    qy = collect(range(start = 0, stop = 2pi, step = dqy))
     qrad = linear_bins(2* dqrad, 2pi/2)
 
     Sq = zeros(length(qx), length(qy))
@@ -477,6 +499,39 @@ function temporal_Fourier_transform(dt, x; avg_along_dim1=false)
         FT = Dict("X2"=> Xf2,  "w" =>w , "max_X2"=>maxval, "max_X2_ind" =>maxind, "w_max"=>w_max )
     end
     return FT
+
+end
+
+function participation_ratio(eigvals, eigvecs)
+
+
+    Np = Int64(size(eigvecs, 1)/2)
+    Nv = size(eigvecs,2)
+
+    P = zeros(Nv)
+
+
+
+    Threads.@threads for i in 1:Nv
+
+        @views eigvec = eigvecs[:,i]
+
+        @views x2 = abs2.(eigvec[1:2:end])
+
+        @views y2 = abs2.(eigvec[2:2:end])
+
+        u2 = x2 .+ y2
+
+        num = sum(u2)^2
+
+        denom = sum(abs2, u2)
+
+        P[i] = num/denom/Np
+
+    end
+
+    return Dict( "eigvals" =>eigvals, "nu" => collect(1:Nv), "P" => P)
+
 
 end
 

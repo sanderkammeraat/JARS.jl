@@ -35,6 +35,8 @@ Trx = JIO.extract_trajectories_polar(file_rx, type=1)
 
 vrms = JOB.vrms(T.t, JIO.vel(T)...)
 
+L = JOB.angular_momentum_2d(T.t, T.x, T.y, T.vx, T.vy)
+
 
 
 T.x
@@ -127,6 +129,33 @@ begin
     ax = Axis(f[1,1])
 
     scatterlines!(ax, vrms["t"], vrms["vrms"])
+    display(f)
+
+end
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1])
+
+    scatterlines!(ax, L["t"], L["L"])
+
+    display(mean(L["L"]))
+    display(f)
+
+end
+
+
+P = JOB.participation_ratio(size(T.x, 1)*2, T.vx)
+
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1])
+
+    scatterlines!(ax, P["nu"], P["P"])
+
     display(f)
 
 end
