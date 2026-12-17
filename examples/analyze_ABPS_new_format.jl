@@ -23,13 +23,19 @@ file2["system"]["sizes"][:]
 path = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/production/pf_sweep/"
 ap, rp, sp = JIO.auto_analysis_dir(path, "sa_raw_data.h5",support_raw_data_file_name_pattern= "ra_raw_data.h5")
 
+
+
+path = "/Users/kammeraat/mounting/alicedata1_kammeraatsc1/jamming/production/pf_sweep/simdata/Dr_0.1/J_0.0/v0_0.01/pf_0.2/seed_2026/sa_raw_data.h5"
+file= JIO.load_file(path)
+
+
 #file_rx = JIO.load_file("/Users/kammeraat/pf_0.88/initial_relaxation//seed_1/rx_raw_data.h5")
 
 
 
 t = file["integration_info"]["save_tax"]
 save_tax = file["integration_info"]["save_tax"]
-T = JIO.extract_trajectories_polar(file, type =1 ,start = div(2*length(save_tax),4))
+T = JIO.extract_trajectories_polar(file, type =1 ,start = div(2*length(save_tax),4), step=10)
 T.t
 Trx = JIO.extract_trajectories_polar(file_rx, type=1)
 
@@ -148,6 +154,56 @@ end
 
 P = JOB.participation_ratio(size(T.x, 1)*2, T.vx)
 
+VXq = JOB.spatial_Fourier_transform(Lx, Ly, T.x, T.y, T.vx)
+
+Xq = JOB.spatial_Fourier_transform(Lx, Ly, T.x, T.y, T.x)
+
+VYq = JOB.spatial_Fourier_transform(Lx, Ly, T.x, T.y, T.vy)
+
+@profview JOB.spatial_Fourier_transform(Lx, Ly, T.x, T.y, T.vx)
+
+
+using GLMakie
+
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1], aspect=1, xlabel="qx", ylabel="qy")
+    ax2 = Axis(f[1,2], yscale=log10, xscale=log10,xlabel="qrad", ylabel="|V(qrad)|^2", title=path[87:end-25])
+
+    heatmap!(ax,VXq["qx"], VXq["qy"], log10.( hypot.(VXq["VXq"], VYq["VXq"] )))
+
+    scatterlines!(ax2,VXq["qrad"], (hypot.(VXq["VXqrad"], VYq["VXqrad"] )), label="simulation (close to critical)")
+
+    lines!(ax2,VXq["qrad"], VXq["qrad"].^(-2) .* 10^(-5.2), color=:red, label="q^(-2)")
+    axislegend(ax2)
+
+
+    display(f)
+    
+
+end
+
+begin
+    f = Figure()
+
+    ax = Axis(f[1,1], aspect=1)
+
+    ax2 = Axis(f[1,2], yscale=log10, xscale=log10)
+
+    heatmap!(ax,Xq["qx"], Xq["qy"], log10.( Xq["VXq"]))
+
+    scatterlines!(ax2,Xq["qrad"], Xq["VXqrad"])
+    lines!(ax2,Xq["qrad"], Xq["qrad"].^(-2) .* 10^(2), color=:red, label="q^(-2)")
+
+
+
+    display(f)
+
+end
+
+
 
 begin
     f = Figure()
@@ -159,3 +215,7 @@ begin
     display(f)
 
 end
+
+close(file)
+
+

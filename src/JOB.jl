@@ -202,7 +202,7 @@ function structure_factor(Lx, Ly, x, y)
 
     qx = collect(range(start = 0, stop = 2pi, step = dqx))
     qy = collect(range(start = 0, stop = 2pi, step = dqy))
-    qrad = linear_bins(2* dqrad, 2pi/2)
+    qrad = linear_bins(2* dqrad, 2pi)
 
     Sq = zeros(length(qx), length(qy))
     Sqbuffer =  zeros(ComplexF64,length(qx), length(qy))
@@ -534,6 +534,105 @@ function participation_ratio(eigvals, eigvecs)
 
 
 end
+
+function centered_ma(x,y, wlen)
+
+    # x x |x| x x  for odd wlen, note that we get a shorter array of (wlen-1)/2 on both sides so the new array is of length x-(wlen-1)/2*2
+
+    if wlen>0 && isodd(wlen)
+        wlen_side = round(Int, (wlen-1)/2)
+        yma = zeros(length(y) - wlen  +1)
+
+        xma = x[(wlen_side +1 ): (length(x) - wlen_side)]
+
+        for (im,i) in  pairs( wlen_side +1 : length(y) - wlen_side )
+                yma[im] = mean( y[i - wlen_side: i+ wlen_side])
+        end
+    #Convenience function to turn off moving average    
+    elseif wlen==0
+        yma = copy(y)
+        xma = copy(x)
+    else
+        error("Should use positive and odd wlen, or set wlen=0 to turn of ma.")
+    end
+
+    return Dict("xma"=> xma, "yma"=>yma)
+
+end
+
+function spatial_Fourier_transform(Lx, Ly, x, y, vx; store_t=false) #for example of the vx(x, y, t) field
+    
+    dqx = 2pi/Lx
+    dqy = 2pi/Ly
+    dqrad = sqrt(dqx^2+dqy^2)
+
+    qx = collect(range(start = 0, stop = 2pi, step = dqx))
+    qy = collect(range(start = 0, stop = 2pi, step = dqy))
+    qrad = linear_bins(2* dqrad, 2pi)
+
+    VXq = zeros(length(qx), length(qy))
+
+    
+
+    VXqbuffer =  zeros(ComplexF64,length(qx), length(qy))
+    VXqrad = ones(qrad.Nbins)*NaN
+
+    counts = zeros(qrad.Nbins)
+    Np =  size(x,1)
+    Nt =  size(x,2)
+    NtNp = Np * Nt
+
+    #VXqt = zeros(length(qx), length(qy), Nt)
+
+    #VXqradt = ones(qrad.Nbins, Nt)*NaN
+
+
+    @showprogress dt = 10 desc="spatial FT" showspeed=true for i in 1:Nt
+
+        #Nqx by Np
+        qx_phase_factors = [cis( qi*xj) for qi in qx, xj in view(x,:,i) ]
+        
+        yi = view(y,:,i)
+
+        vxi = view(vx,:,i)
+        #Np by Nqy
+        qy_phase_factors = [vxi[n]* cis( qj*yi[n]) for n in eachindex(yi), qj in qy ]
+
+        #VXqt[:,:,i] .= abs2.( mul!(VXqbuffer,qx_phase_factors, qy_phase_factors)) ./Np
+
+        VXq .+= abs2.( mul!(VXqbuffer,qx_phase_factors, qy_phase_factors))./NtNp
+    end
+
+    @Threads.threads for bin in eachindex(qrad.centers)
+    for (i, qxi) in enumerate(qx)
+
+        for (j, qyj) in enumerate(qy)
+
+                q2 = abs2(qxi) + abs2(qyj)
+
+                if (q2<= qrad.edges2[bin+1] && q2> qrad.edges2[bin])
+                    if isnan(VXqrad[bin])
+                        VXqrad[bin]=0
+                        counts[bin]=0
+                    end
+                    counts[bin]+=1
+                    VXqrad[bin]+=VXq[i,j]
+
+                end
+
+            end
+        end
+    end
+    VXqrad.=VXqrad./counts
+    if store_t
+        return Dict("qx"=>qx, "qy"=>qy, "qrad"=>qrad.centers[2:end], "VXq" => VXq, "VXqrad" =>VXqrad[2:end], "Np" =>Np, "Nt" =>Nt, "VXqt" => VXqt)#, "VXqradt" =>VXqradt[2:end])
+        
+    else
+        return Dict("qx"=>qx, "qy"=>qy, "qrad"=>qrad.centers[2:end], "VXq" => VXq, "VXqrad" =>VXqrad[2:end], "Np" =>Np, "Nt" =>Nt)
+    end
+
+end
+
 
 
 
